@@ -11,6 +11,6 @@ dependencies = []
 Repository = "https://github.com/Curiann/ComfyUI-Local-Image-Library"
 
 [tool.comfy]
-# PublisherId = "YOUR_PUBLISHER_ID"
+PublisherId = "curiann"
 DisplayName = "Local Image Library"
 Icon = "https://raw.githubusercontent.com/Curiann/ComfyUI-Local-Image-Library/main/assets/icon.png"
