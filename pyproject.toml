@@ -1,0 +1,16 @@
+[project]
+name = "local-image-library"
+version = "1.0.0"
+license = { file = "LICENSE" }  # SPDX: GPL-3.0-only
+description = "Browse, filter and crop local images in ComfyUI. Load images and prompts from multiple folders with sequential or random batch selection."
+readme = "README.md"
+authors = [{ name = "Curiann" }]
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/Curiann/ComfyUI-Local-Image-Library"
+
+[tool.comfy]
+# PublisherId = "YOUR_PUBLISHER_ID"
+DisplayName = "Local Image Library"
+Icon = "https://raw.githubusercontent.com/Curiann/ComfyUI-Local-Image-Library/main/assets/icon.png"
