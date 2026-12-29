@@ -214,6 +214,26 @@ export function gallery(s,save,update,tools){
    btn.title='Esc';btn.setAttribute('aria-keyshortcuts','Escape')
  }
  dlg.showModal();
+ // ComfyUI sees the shadow host instead of the focused text field.
+ // Intercept before document listeners, even if focus fell back to the canvas.
+ function guardGalleryPaste(e){
+   if(!dlg.open||!host.isConnected)return;
+   const target=e.composedPath()[0];
+   // The crop dialog has its own capture handler for paired dimensions.
+   const inside=target?.getRootNode?.()===root;
+   if(inside&&target.closest?.('dialog.ratio-dialog[open]'))return;
+   const shortcut=((e.ctrlKey||e.metaKey)&&(e.code==='KeyV'||e.key?.toLowerCase()==='v'))||
+     (e.shiftKey&&e.key==='Insert');
+   if(e.type!=='paste'&&!shortcut)return;
+   e.stopImmediatePropagation();
+   const editable=inside&&
+     (target.isContentEditable||target.matches?.('input:read-write,textarea:read-write'));
+   if(!editable)e.preventDefault()
+ }
+ const pasteGuard=new AbortController();
+ dlg.addEventListener('close',()=>pasteGuard.abort(),{once:true});
+ for(const type of ['keydown','keyup','paste'])
+   window.addEventListener(type,guardGalleryPaste,{capture:true,signal:pasteGuard.signal});
  const menus=mountMenus({q,root,tools,notice,close,visible:r=>!s.omit.includes(r.source),refresh:async (changes={})=>{
    Object.assign(s,changes);if('flow' in changes)storeView();
    q('#sort').value=s.sort;q('[type=range]').value=s.cols;
@@ -495,6 +515,11 @@ export function gallery(s,save,update,tools){
    resetImage();draft=null;remaining=null;current=null
  };
  async function showImage(r){
+   // The gallery edits a copy. Switching images discards the previous draft.
+   if(r.id!==(current?.id??s.ids[0])){
+     s.crops={};s.ratios={};
+     draft={crops:{},ratios:{}}
+   }
    resetImage();current=r;
    const ticket=revision;
    q('aside b').textContent=r.name;q('#path').textContent=r.path;

@@ -154,17 +154,32 @@ export function attachCrop({root,box,state,selected,layout,setDimensions,commit,
       field.value=values[i];
       field.oninput=hint;
       field.onfocus=()=>field.select();
-      field.onpaste=e=>{
-        const text=e.clipboardData?.getData('text/plain')||'';
-        if(!/[:：xX×/]/.test(text))return;
-        const pair=parseRatio(text);
-        if(!pair)return;
-        e.preventDefault();
-        const parts=pair.label.split(':');
-        fields.forEach((f,j)=>f.value=parts[j]);
-        hint();field.select()
-      }
     });
+    // Outside the shadow root the host can look like a canvas paste target.
+    // Keep native single-field editing, but consume paired dimensions here.
+    function isolatePaste(e){
+      if(!dialog.open||!dialog.isConnected)return;
+      if(e.type!=='paste'){
+        if((e.ctrlKey||e.metaKey)&&(e.code==='KeyV'||e.key.toLowerCase()==='v')||
+           (e.shiftKey&&e.key==='Insert'))e.stopImmediatePropagation();
+        return
+      }
+      e.stopImmediatePropagation();
+      const field=e.composedPath()[0];
+      const text=e.clipboardData?.getData('text/plain')||'';
+      if(!fields.includes(field)||!text){e.preventDefault();return}
+      if(!/[:：xX×/]/.test(text))return;
+      const pair=parseRatio(text);
+      if(!pair)return;
+      e.preventDefault();
+      const parts=pair.label.split(':');
+      fields.forEach((f,j)=>f.value=parts[j]);
+      hint();field.select()
+    }
+    const guard=new AbortController();
+    dialog.addEventListener('close',()=>guard.abort(),{once:true});
+    for(const type of ['keydown','keyup','paste'])
+      window.addEventListener(type,isolatePaste,{capture:true,signal:guard.signal});
     const [back,apply]=dialog.querySelectorAll('button');
     back.textContent=L('取消','Cancel');back.onclick=dismiss;
     apply.textContent=L('应用','Apply');
@@ -228,11 +243,15 @@ export function attachCrop({root,box,state,selected,layout,setDimensions,commit,
     }else{
       // Both elements share the same local coordinate system, including canvas zoom.
       for(const name of ['left','top','width','height'])layer.style[name]=image.style[name];
-      const inset=parseFloat(image.style.left);
-      tools.classList.toggle('on-image',inset<48);
-      tools.style.left=(inset<48?inset+13:2)+'px'
     }
-    const dock=inViewer&&(pic.left-host.left<83||host.height<365)?root.querySelector('aside'):box;
+    let dock=box;
+    if(inViewer){
+      if(pic.left-host.left<83||host.height<365)dock=root.querySelector('aside')
+    }else{
+      // A 52px toolbar plus 4px clearance on either side, in node-local pixels.
+      const bottomGap=box.clientHeight-parseFloat(image.style.top)-parseFloat(image.style.height);
+      if(bottomGap<60)dock=root
+    }
     if(tools.parentNode!==dock)dock.append(tools);
     paint()
   }

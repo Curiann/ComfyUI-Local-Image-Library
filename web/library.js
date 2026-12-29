@@ -113,10 +113,16 @@ function makeNode(node){
 ${cropStyles}
  .editing-frame nav,.editing-frame #star{display:none!important}
  .editing-frame img{cursor:crosshair}
- .frame-tools button{min-height:0;display:block;width:100%;line-height:var(--lineHeight,16px)}
- .frame-tools.on-image{background:rgba(30,31,34,.88);border-radius:7px}
- .frame-tools button:hover{background:transparent}
- .frame-tools button[data-ratio]{padding:1px}
+ section{position:relative}
+ section:has(>.frame-tools) :is(#typesBtn,.toggles){visibility:hidden}
+ .frame-tools{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(2,1fr);gap:4px;
+   inset:auto 0 4px;width:auto;height:52px;max-height:none;overflow:visible}
+ section>.frame-tools{inset:3px 6px auto;height:66px}
+ .frame-tools button{padding:0;min-width:0;background:#333438;white-space:nowrap}
+ .frame-tools .ratio-custom{grid-column:span 2;font-size:12px}
+ .frame-tools .frame-reset{margin:0;border:0}
+ .frame-tools button:hover{background:#44464b;text-decoration:none}
+ .frame-tools button[aria-pressed=true]{background:#2b483d}
  .toggles{display:flex;background:#333438;border-radius:7px;padding:3px;gap:4px}
  .toggles button{flex:1;justify-content:center;gap:10px;min-height:26px}
  .toggles button:after{content:"";width:25px;height:14px;border-radius:10px;background:radial-gradient(circle at 7px,#25252a 5px,transparent 6px),#505057}
@@ -144,7 +150,6 @@ ${cropStyles}
      left:(w-iw*scale)/2+'px',top:(h-ih*scale)/2+'px',
      clipPath:editing||!iw||!ih||cw===iw&&ch===ih?'':'inset('+[top/ih,1-right/iw,1-bottom/ih,left/iw].map(n=>n*100+'%').join(' ')+')'
    });
-   box.style.setProperty('--lineHeight',Math.max(8,Math.min(16,(h-65)/12))+'px');
    if(iw)dims(cw,ch);
    editor.position();
  }
@@ -208,7 +213,14 @@ ${cropStyles}
    q('#star').textContent=stars.has(shown)?'♥':'♡';
    display(r);
  }
+ // Crop belongs to the current selection, including when opening older workflows.
+ function keepCurrentCrop(s,current){
+   const rect=s.crops?.[current],ratio=s.ratios?.[current];
+   s.crops=current&&rect?{[current]:rect}:{};
+   s.ratios=current&&rect&&ratio?{[current]:ratio}:{};
+ }
  function save(s,display=s.ids[0]){
+   keepCurrentCrop(s,display);
    if(display===shown && s.crops?.[display]!==state.crops?.[display])sourceKey=null;
    state=s;shown=display;changed();update();
  }
@@ -221,7 +233,7 @@ ${cropStyles}
    if(state.mode===2)state.reset=id();
    delete state.pin;
    state.ids=state.ids.slice(0,1);sourceKey=null;
-   shown=state.ids[0];widget.value=JSON.stringify(state);
+   shown=state.ids[0];keepCurrentCrop(state,shown);widget.value=JSON.stringify(state);
    read().then(update).catch(e=>q('p').textContent=e.message);
  }
  function step(dir){
@@ -349,7 +361,7 @@ ${cropStyles}
    if(disposed||!m?.lil_ids?.length)return;
    // A delayed result must not replace a newer manual selection.
    if(m.lil_reset&&(m.lil_reset[0]??null)!==(state.reset??null))return;
-   shown=m.lil_ids[0];
+   shown=m.lil_ids[0];keepCurrentCrop(state,shown);
    state.ids=[shown];widget.value=JSON.stringify(state);update()
  };
  const remove=node.onRemoved;node.onRemoved=function(...a){disposed=true;listeners.delete(update);editor.dispose();observer.disconnect();api.removeEventListener("promptQueueing",prepare);if(activeNode===node)activeNode=null;if(hoverNode===node)hoverNode=null;clearTimeout(notice);window.removeEventListener('keydown',shortcut,true);remove?.apply(this,a)};

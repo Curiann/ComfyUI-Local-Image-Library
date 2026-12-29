@@ -253,7 +253,6 @@ export function mountMenus({q,tools,notice,close,refresh,visible}){
    function promptSettings(){
      const source=field(L('提示词来源','Prompt source'),'prompt',[
        [0,L('自动读取（优先 TXT）','Automatic (prefer TXT)')],
-       [1,L('提取文件名中「-」后的文字','Text after the first hyphen (-)')],
        [5,L('提取文件名中自定义字符后的文字','Text after a custom separator')],
        [2,L('使用完整文件名（不含扩展名）','Full filename without extension')],
        [3,L('仅读取同名 TXT','Matching TXT only')],
@@ -287,27 +286,29 @@ export function mountMenus({q,tools,notice,close,refresh,visible}){
      page.append(demo,row,output,hint);
      function preview(){
        const mode=Number(source.value);
-       separator.disabled=refreshButton.disabled=mode!==5;
+       separator.disabled=refreshButton.disabled=mode!==0&&mode!==5;
+       const sep=separator.value;
+       const i=sep?stem.indexOf(sep):-1;
+       const suffix=i<0?'':stem.slice(i+sep.length).trim();
        output.value='';output.scrollTop=0;
        output.placeholder=L('输出为空','Empty output');
        if(mode===4){
          hint.textContent=L('已关闭。prompt 接口将输出空字符串，图片照常输出。','Disabled. The prompt port returns an empty string. Image output is unchanged.')
        }else if(mode===0||mode===3){
          output.value=caption;
-         hint.textContent=mode===0?L('优先读取同名 TXT。找不到时，提取文件名中第一个「-」后的文字。','Reads the matching TXT first. If unavailable, uses the text after the first hyphen.'):
+         hint.textContent=mode===0?L(
+           '优先读取同名 TXT。找不到时，提取文件名中自定义字符第一次出现后的文字。示例无 TXT 时输出'+(suffix?'「'+suffix+'」。':'为空。'),
+           'Reads the matching TXT first. Otherwise, uses the text after the first occurrence of the custom separator in the filename. Sample without TXT: '+(suffix||'empty')+'.'):
            L('仅读取同名 TXT。找不到时输出为空。','Reads only the matching TXT. No matching file means empty output.')
        }else if(mode===2){
          output.value=stem;
          hint.textContent=L('使用文件名，已去掉扩展名。','Using the filename without its extension.')
        }else{
-         const sep=mode===1?'-':separator.value;
-         const i=stem.indexOf(sep);
          if(!sep)hint.textContent=L('试试输入 _，点击「刷新」后将得到「白色灯塔」。','Try _ and click Refresh to get “White lighthouse”.');
          else if(i<0)hint.textContent=L('示例文件名中没有这段字符，请检查大小写和空格。','Separator not found in the sample filename. Check capitalization and spaces.');
          else{
-           output.value=stem.slice(i+sep.length).trim();
+           output.value=suffix;
            hint.textContent=!output.value?L('匹配的字符后面没有文字。','No text follows the match.'):
-             mode===1?L('提取文件名中第一个「-」后的文字。','Using the text after the first hyphen.'):
              L('提取自定义字符第一次出现后的文字。','Using the text after the first match.')
          }
        }
@@ -332,7 +333,7 @@ export function mountMenus({q,tools,notice,close,refresh,visible}){
        field(L('包含更深层子文件夹','Include nested folders'),'recursive');
        field(L('合并同名分类','Merge same-name categories'),'merge');
        field(L('打开图库时重新扫描','Rescan when opening gallery'),'autoScan');
-       field(L('节点浏览快捷键','Node browsing shortcuts'),'keys');
+       field(L('将快捷键应用到外部节点','Apply shortcuts to external nodes'),'keys');
      }else if(name==='browse'){
 
        field(L('默认使用瀑布流','Start in masonry view'),'flow');
@@ -478,7 +479,7 @@ export function mountMenus({q,tools,notice,close,refresh,visible}){
      profile.rel='noopener noreferrer';
      profile.style.color='var(--blue)';
      author.append(profile);
-     body.append(make('b','Local Image Library　v1.0.0'),author,
+     body.append(make('b','Local Image Library　v1.0.1'),author,
        note('© 2026 Curiann\n'+L('许可证　','License　')+'GNU GPL v3.0 (GPL-3.0-only)'),
        note(L('本机用户数据位置','Local user data')+'\nComfyUI/user/default/Local-Image-Library'))
    }
