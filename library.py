@@ -158,18 +158,16 @@ def prompt(p,opt):
 def prompt_info(p,mode,separator=''):
     """Resolve both the node output and the source shown in settings."""
     if mode==4:return '', 'off'
-    if mode==5:
-        if not isinstance(separator,str):raise ValueError('Invalid prompt separator')
-        if not separator:return '', 'emptySeparator'
-        _,found,tail=p.stem.partition(separator)
-        return tail.strip(), 'custom' if found else 'notFound'
     if mode==2:return p.stem, 'name'
     if mode in (0,3):
         txt=p.with_suffix('.txt')
         if txt.is_file() and not linked(txt) and txt.stat().st_size<=1048576:
             return txt.read_text('utf-8-sig',errors='replace').strip(), 'txt'
         if mode==3:return '', 'missing'
-    return p.stem.partition('-')[2].strip(), 'suffix'
+    if not isinstance(separator,str):raise ValueError('Invalid prompt separator')
+    if not separator:return '', 'emptySeparator'
+    _,found,tail=p.stem.partition(separator)
+    return tail.strip(), 'custom' if found else 'notFound'
 
 def favorites(i=None,on=False):
     if i:lookup(i)

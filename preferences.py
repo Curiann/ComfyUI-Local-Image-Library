@@ -126,7 +126,11 @@ def migrate():
         store(CONFIG,{**defaults,**load(old/'library.json',{})})
 
 def config():
-    return {**defaults,**load(CONFIG,{})}
+    options={**defaults,**load(CONFIG,{})}
+    # Migrate the former hyphen-only choice without renumbering other modes.
+    if options['prompt']==1:
+        options.update(prompt=5,promptSeparator='-')
+    return options
 
 def _contains(parent,child):
     if child.is_relative_to(parent):return True
