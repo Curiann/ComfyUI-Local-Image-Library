@@ -2,7 +2,7 @@
 
 # Local Image Library
 
-**ComfyUI 本地图库 · v1.0.1**　 [Curiann · 哔哩哔哩](https://space.bilibili.com/3747603818745002?spm_id_from=333.1007.0.0)　 [English ↓](#english)
+**ComfyUI 本地图库 · v1.0.2**　 [Curiann · 哔哩哔哩](https://space.bilibili.com/3747603818745002?spm_id_from=333.1007.0.0)　 [English ↓](#english)
 
 在 ComfyUI 里直接浏览电脑上已有的图片文件夹，选图、裁剪，再把图片和提示词送进工作流。无需把素材复制到 `input`，裁剪也不会改动原图。
 
@@ -24,7 +24,7 @@
 
 ## 安装
 
-在 ComfyUI Manager 中搜索 **Local Image Library**，确认作者为 **Curiann** 并选择 1.0.1。若尚未显示该版本，可按以下步骤手动安装。升级时只保留一份插件。
+在 ComfyUI Manager 中搜索 **Local Image Library**，确认作者为 **Curiann** 并选择 1.0.2。若尚未显示该版本，可按以下步骤手动安装。升级时只保留一份插件。
 
 1. 在 GitHub 点击 **Code → Download ZIP**，解压后将包含 `__init__.py` 的文件夹改名为 `ComfyUI-Local-Image-Library`。
 2. 将整个文件夹放进 ComfyUI 的 `custom_nodes` 目录，确认文件位置为 `ComfyUI/custom_nodes/ComfyUI-Local-Image-Library/__init__.py`。
@@ -60,7 +60,7 @@ Copyright © 2026 Curiann。项目采用 [GNU GPL 第 3 版](LICENSE)（GPL-3.0-
 
 ## English
 
-**Local Image Library for ComfyUI · v1.0.1**　 [Curiann on Bilibili](https://space.bilibili.com/3747603818745002?spm_id_from=333.1007.0.0)　 [中文 ↑](#local-image-library)　 [Preview ↑](#preview)
+**Local Image Library for ComfyUI · v1.0.2**　 [Curiann on Bilibili](https://space.bilibili.com/3747603818745002?spm_id_from=333.1007.0.0)　 [中文 ↑](#local-image-library)　 [Preview ↑](#preview)
 
 Browse your existing image folders inside ComfyUI. Pick a reference, crop it, and send the image and its prompt into your workflow. Files stay in place, and cropping leaves the originals untouched.
 
@@ -73,7 +73,7 @@ Browse your existing image folders inside ComfyUI. Pick a reference, crop it, an
 
 ### Installation
 
-Search ComfyUI Manager for **Local Image Library** by **Curiann**. If 1.0.1 is unavailable, install manually below. Keep only one copy of the plugin.
+Search ComfyUI Manager for **Local Image Library** by **Curiann**. If 1.0.2 is unavailable, install manually below. Keep only one copy of the plugin.
 
 1. Choose **Code → Download ZIP** on GitHub and extract the archive. Rename the folder containing `__init__.py` to `ComfyUI-Local-Image-Library`.
 2. Move that folder into `custom_nodes`. Check that the file is at `ComfyUI/custom_nodes/ComfyUI-Local-Image-Library/__init__.py`.
