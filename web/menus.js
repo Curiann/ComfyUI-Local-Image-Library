@@ -479,7 +479,7 @@ export function mountMenus({q,tools,notice,close,refresh,visible}){
      profile.rel='noopener noreferrer';
      profile.style.color='var(--blue)';
      author.append(profile);
-     body.append(make('b','Local Image Library　v1.0.1'),author,
+     body.append(make('b','Local Image Library　v1.0.2'),author,
        note('© 2026 Curiann\n'+L('许可证　','License　')+'GNU GPL v3.0 (GPL-3.0-only)'),
        note(L('本机用户数据位置','Local user data')+'\nComfyUI/user/default/Local-Image-Library'))
    }

@@ -246,7 +246,7 @@ export function attachCrop({root,box,state,selected,layout,setDimensions,commit,
     }
     let dock=box;
     if(inViewer){
-      if(pic.left-host.left<83||host.height<365)dock=root.querySelector('aside')
+      dock=root.querySelector('aside')
     }else{
       // A 52px toolbar plus 4px clearance on either side, in node-local pixels.
       const bottomGap=box.clientHeight-parseFloat(image.style.top)-parseFloat(image.style.height);
