@@ -1,4 +1,4 @@
-import {T,L,isMac,keyHints,translate,progress} from './ui.js';
+import {T,L,isMac,keyHints,translate,progress,post} from './ui.js';
 import {mountMenus} from './menus.js';
 import {createViewport} from './viewport.js';
 import {editColor} from './colors.js';
@@ -78,7 +78,7 @@ export function gallery(s,save,update,tools){
    try{localStorage.setItem(tools.filterKey,JSON.stringify(remembered))}catch{notice(L('无法保存分类','Cannot save categories'))}
  }
  if(typeof prefs.flow==='boolean')s.flow=prefs.flow;
- if(Number.isInteger(prefs.cols)&&prefs.cols>=3&&prefs.cols<=10)s.cols=prefs.cols;
+ if(Number.isInteger(prefs.cols))s.cols=prefs.cols;
  s.omit=[...prefs.omit];
  const host=document.createElement('div');host.className='lil-dialog';document.body.append(host);
  const root=host.attachShadow({mode:'open'}),q=sel=>root.querySelector(sel);
@@ -93,10 +93,10 @@ export function gallery(s,save,update,tools){
  <select id="sort" aria-label="图片排序"><option value="shuffled" hidden disabled>随机排序</option><option value="name">文件名 ↑</option><option value="desc">文件名 ↓</option><option value="mtime">最近修改</option><option value="ctime">最近创建</option><option value="size">文件大小</option><option value="area">分辨率</option></select>
  <button id="dice" title="将当前筛选结果重新打乱">⚄　随机排序</button>
  <div class="paths"><button id="paths" aria-expanded="false" aria-controls="pathList"></button><div class="popup" id="pathList" hidden></div></div>
- <div class="settings"><label>大小<input type="range" min="3" max="10" dir="rtl"></label><button id="layout">瀑布流</button></div>
+ <div class="settings"><label>大小<input type="range" min="5" max="20" dir="rtl"></label><button id="layout">瀑布流</button><button id="night"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 13.1A9.2 9.2 0 1 1 10.9 3a7.25 7.25 0 0 0 10.1 10.1Z"/><g><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></g></svg></button></div>
  <div class="actions"><button id="refresh">刷新</button><button id="close">关闭</button></div></div>
  <div class="tab-row">
- <button id="expand" aria-controls="overflow" aria-expanded="false" disabled><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 7l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+ <button id="expand" aria-keyshortcuts="Tab" aria-controls="overflow" aria-expanded="false" disabled><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 7l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
  <div class="categories"></div></div>
  <div class="categories" id="overflow" aria-label="更多分类" hidden></div>
  </div>
@@ -121,9 +121,17 @@ export function gallery(s,save,update,tools){
    toast.textContent=t;toast.hidden=false;clearTimeout(timer);timer=setTimeout(()=>toast.hidden=true,1850)
  };
  function storeView(){
-   view={cols:s.cols,omit:s.omit,colors,flow:s.flow};
+   view={night:view.night,tabOrder:view.tabOrder,cols:s.cols,omit:s.omit,colors,flow:s.flow};
    try{localStorage.setItem(viewKey,JSON.stringify(view))}catch{notice(L('无法保存浏览偏好','Cannot save browser preferences'))}
  }
+ function paintNight(){
+   const night=view.night===true,b=q('#night');
+   host.classList.toggle('night',night);
+   b.setAttribute('aria-pressed',String(night));
+   const label=night?L('切换到日间模式','Switch to light mode'):L('切换到夜间模式','Switch to dark mode');
+   b.setAttribute('aria-label',label)
+ }
+ click('#night',()=>{view.night=!view.night;paintNight();storeView()});
  const pathBtn=q('#paths'),pathList=q('#pathList');
  let palette=null,previewColor=null;
  function showPaths(open){
@@ -276,7 +284,7 @@ export function gallery(s,save,update,tools){
    const active=extra.querySelector('[aria-pressed=true]');
    toggle.classList.toggle('active',!!active);
    const caption=toggle.disabled?L('已显示全部分类','All categories visible'):(extra.hidden?L('展开','Show '):L('收起','Hide '))+L('更多分类','more categories')+' ('+extra.childElementCount+')'+(active?' · '+active.title:'');
-   toggle.title=caption;toggle.setAttribute('aria-label',caption);
+   toggle.title=toggle.disabled?caption:caption+' · Tab';toggle.setAttribute('aria-label',caption);
  }
  function fitTabs(){
    if(!tabButtons.length||!host.isConnected)return;
@@ -337,9 +345,78 @@ export function gallery(s,save,update,tools){
    clearTimeout(debounce);s.sub='';s.q='';q('.search input').value='';
    storeFilter();tabs();render()
  }
+ // null represents the Favorites tab, independent of the UI language.
+ function orderedTabs(data,omit){
+   const available=new Set([...visibleCategories(data,omit),null]);
+   const saved=Array.isArray(view.tabOrder)?view.tabOrder:[];
+   return [...saved.filter(c=>available.delete(c)),...available]
+ }
+ function enableDrag(b,cat){
+   b.onpointerdown=e=>{
+     if(e.button!==0||!e.isPrimary||e.pointerType==='touch')return;
+     const {clientX:x,clientY:y,pointerId}=e;
+     let moving,mark,after;
+     function clearMark(){
+       if(mark)delete mark.dataset.insert;
+       mark=null
+     }
+     function finish(){
+       clearMark();
+       for(const item of tabButtons)item.classList.remove('moving');
+       b.onpointermove=b.onpointerup=b.onpointercancel=b.onlostpointercapture=null;
+       if(b.hasPointerCapture(pointerId))b.releasePointerCapture(pointerId)
+     }
+     function track(event){
+       if(event.pointerId!==pointerId)return;
+       const {clientX,clientY}=event;
+       if(!moving){
+         if(Math.hypot(clientX-x,clientY-y)<5)return;
+         moving=tabTargets(cat);
+         for(const item of tabButtons)item.classList.toggle('moving',moving.has(item.dataset.cat??null))
+       }
+       clearMark();
+       const hit=root.elementFromPoint(clientX,clientY);
+       if(toggle.contains(hit)&&!toggle.disabled){expanded=true;showExtra();return}
+       const row=hit?.closest('.categories');
+       if(!row)return;
+       if(row===extra){
+         const rect=row.getBoundingClientRect();
+         if(clientY<rect.top+15)row.scrollTop-=12;
+         if(clientY>rect.bottom-15)row.scrollTop+=12
+       }
+       let best=Infinity;
+       for(const item of row.children){
+         const rect=item.getBoundingClientRect();
+         const dist=Math.hypot(Math.max(0,rect.left-clientX,clientX-rect.right),Math.max(0,rect.top-clientY,clientY-rect.bottom));
+         if(dist<best){best=dist;mark=item;after=clientX>rect.left+rect.width/2}
+       }
+       if(mark)mark.dataset.insert=after?'after':'before'
+     }
+     b.setPointerCapture(pointerId);
+     b.onpointermove=track;
+     b.onpointercancel=b.onlostpointercapture=finish;
+     b.onpointerup=event=>{
+       if(event.pointerId!==pointerId)return;
+       track(event);
+       const target=mark;
+       finish();
+       if(!moving)return;
+       // Suppress the click synthesized after releasing pointer capture.
+       const block=event=>event.stopImmediatePropagation();
+       b.addEventListener('click',block,true);
+       setTimeout(()=>b.removeEventListener('click',block,true),0);
+       if(!target)return;
+       const order=orderedTabs(get().data,[]);
+       const cut=order.indexOf(target.dataset.cat??null)+Number(after);
+       const keep=c=>!moving.has(c);
+       view.tabOrder=[...order.slice(0,cut).filter(keep),...order.filter(c=>moving.has(c)),...order.slice(cut).filter(keep)];
+       storeView();tabs()
+     }
+   }
+ }
  function tabs(){
    const {data,stars}=get();const counts=new Map(),hidden=new Set(s.omit);
-   const rows=data.rows.filter(r=>!hidden.has(r.source)),cats=visibleCategories(data,s.omit);
+   const rows=data.rows.filter(r=>!hidden.has(r.source)),order=orderedTabs(data,s.omit),cats=order.filter(c=>c!==null);
    if(!remembered&&chosen(s).length&&chosen(s).every(c=>data.cats.includes(c))){
      remembered={refs:categoryRefs(data,chosen(s))}
    }
@@ -352,11 +429,15 @@ export function gallery(s,save,update,tools){
    function tab(cat,label,n,fav=false){
      const b=button(label,e=>chooseTab(e,cat,cats,fav));
      if(!fav)b.dataset.cat=cat;
+     enableDrag(b,fav?null:cat);
+     b.oncontextmenu=e=>tabMenu(e,fav?null:cat);
      b.setAttribute('aria-pressed',String(fav?s.fav:selected.has(cat)));
      b.title=label;b.append(el('span',n));tabButtons.push(b);
    }
-   for(const c of cats)tab(c,categoryName(c,data,s.omit),counts.get(c)||0);
-   tab('',T('收藏'),rows.filter(r=>stars.has(r.id)).length,true);
+   for(const c of order){
+     if(c===null)tab('',T('收藏'),rows.filter(r=>stars.has(r.id)).length,true);
+     else tab(c,categoryName(c,data,s.omit),counts.get(c)||0)
+   }
    paintTabs();fitTabs();
    const subs=[...new Set(rows.filter(r=>r.sub&&(!selected.size||selected.has(r.cat))&&(!s.fav||stars.has(r.id))).map(r=>r.sub.split('/')[0]))];
    const sub=q('#subcategory');sub.disabled=!subs.length;
@@ -371,15 +452,118 @@ export function gallery(s,save,update,tools){
    try{await action('show',r.id)}
    catch{notice(L('无法定位图片，请检查文件和访问权限','Cannot reveal image. Check the file and permissions.'))}
  }
+ // Resolve the next right click after removing the modal backdrop.
+ pop.oncontextmenu=e=>{
+   e.preventDefault();e.stopPropagation();
+   if(e.target!==pop)return;
+   pop.close();
+   const target=root.elementFromPoint(e.clientX,e.clientY)?.closest('.card,.categories button');
+   if(target&&(grid.contains(target)||tabButtons.includes(target)))target.oncontextmenu(e)
+ };
+ function showPopup(e){
+    pop.showModal();
+    pop.style.left=Math.max(0,Math.min(e.clientX,innerWidth-pop.offsetWidth-8))+'px';
+    pop.style.top=Math.max(0,Math.min(e.clientY,innerHeight-pop.offsetHeight-8))+'px';
+ }
+ function item(t,fn){return button(t,()=>{pop.close();fn()})}
+ function tabTargets(cat){
+   const selected=chosen(s);
+   return new Set(selected.includes(cat)?selected:[cat])
+ }
+ function moveTabs(targets,where){
+   if(where==='reset')delete view.tabOrder;
+   else{
+     const order=orderedTabs(get().data,[]);
+     const group=order.filter(c=>targets.has(c)),rest=order.filter(c=>!targets.has(c));
+     view.tabOrder=where==='first'?[...group,...rest]:[...rest,...group]
+   }
+   storeView();tabs()
+ }
+ function hiddenOptions(data,targets){
+   const options=structuredClone(data.options);
+   const matched=new Set();
+   for(const folder of options.roots){
+     const src=data.sources[folder.path];
+     if(!folder.enabled||!src)continue;
+     const labels=new Map(src.labels.filter(c=>targets.has(c)).map(c=>[parts(c,data).base.toLowerCase(),c]));
+     if(!labels.size)continue;
+     const hidden=new Set(folder.hidden||[]);
+     for(const name of src.categories){
+       const label=labels.get(name.toLowerCase());
+       if(label===undefined)continue;
+       matched.add(label);hidden.add(name)
+     }
+     folder.hidden=[...hidden]
+   }
+   if(!targets.size||matched.size!==targets.size)throw Error(L('请刷新图库后重试','Refresh the library and try again'));
+   return options
+ }
+ let hiding=false;
+ async function hideTabs(targets){
+   if(hiding)return;
+   hiding=true;
+   try{
+     const {data}=get();
+     const options=hiddenOptions(data,targets);
+     notice(L('正在保存…','Saving…'));
+     await post('save',{options,previous:data.options});
+     if(!host.isConnected)return;
+     await reload(false,false,true);
+     if([...targets].every(c=>!get().data.cats.includes(c))){
+       storeFilter();
+       notice(L('已隐藏，可在「添加图片目录」中重新勾选','Hidden. Re-enable in Add image folder.'))
+     }
+   }catch(err){notice(err.message)}
+   finally{hiding=false}
+ }
+ function tabMenu(e,cat){
+   e.preventDefault();e.stopPropagation();
+   const targets=tabTargets(cat);
+   const count=targets.size>1?' ('+targets.size+')':'';
+   pop.replaceChildren(
+     item(L('置顶','Move to start')+count,()=>moveTabs(targets,'first')),
+     item(L('置底','Move to end')+count,()=>moveTabs(targets,'last')),
+     item(L('恢复默认排序','Reset tab order'),()=>moveTabs(targets,'reset'))
+   );
+   if(cat!==null){
+     const hide=item(L('隐藏','Hide')+count,()=>hideTabs(targets));
+     hide.disabled=hiding;
+     pop.append(hide)
+   }
+   showPopup(e)
+ }
+ const confirmDelete=el('dialog','','trash-confirm');
+ confirmDelete.setAttribute('aria-labelledby','trash-title');
+ root.append(confirmDelete);
+ let deleting=false;
+ function requestDelete(r){
+   if(!r||deleting||confirmDelete.open)return;
+   const title=el('strong',L('删除图片？','Delete image?'));title.id='trash-title';
+   const cancel=button(L('取消','Cancel'),()=>confirmDelete.close());
+   const yes=button(L('确认删除','Delete image'),async()=>{
+     if(deleting)return;
+     deleting=true;confirmDelete.close();
+     try{
+       await post('trash_image',{id:r.id,version:r.v,confirmed:true});
+       if(viewer.open&&current?.id===r.id)viewer.close();
+       await reload(false,false,true);
+       if(!get().byId.has(r.id))notice(L('已移入回收站','Moved to trash'))
+     }catch(err){notice(err.message)}
+     finally{deleting=false}
+   },'trash-yes');
+   const actions=el('div','','actions');actions.append(cancel,yes);
+   confirmDelete.replaceChildren(title,el('p',L('将把以下原图从磁盘目录移入回收站。','The original file will be moved to the system trash.')),el('b',r.name),el('small',r.path),actions);
+   confirmDelete.showModal();cancel.focus()
+ }
  function context(e,r){
     e.preventDefault();
     const copy=async v=>{try{await navigator.clipboard.writeText(v);notice(T('已复制'))}catch{notice(T('浏览器未授予剪贴板权限'))}};
-    function item(t,fn){return button(t,()=>{pop.close();fn()})}
-    pop.replaceChildren(item(T('使用此图片'),()=>pick(r)),item(T('查看原图'),()=>detail(r)),item(get().stars.has(r.id)?T('取消收藏'):T('收藏'),()=>favorite(r)),item(T('打开文件所在位置'),()=>reveal(r)),item(T('复制完整路径'),()=>copy(r.path)),item(T('复制文件名'),()=>copy(r.name)),item(T('复制图片'),async()=>{
+    pop.replaceChildren(item(T('使用此图片'),()=>pick(r)),item(T('查看原图'),()=>detail(r)),item(get().stars.has(r.id)?T('取消收藏'):T('收藏'),()=>favorite(r)),item(T('打开文件所在位置'),()=>reveal(r)),item(T('复制完整路径'),()=>copy(r.path)),item(T('复制文件名'),()=>copy(r.name)),item(L('复制像素比','Copy aspect ratio'),()=>copy(r.w+':'+r.h)),item(T('复制图片'),async()=>{
       try{const pic=new Image();pic.src=url(r);await pic.decode();const c=document.createElement('canvas');c.width=pic.naturalWidth;c.height=pic.naturalHeight;c.getContext('2d').drawImage(pic,0,0);
       const blob=await new Promise(ok=>c.toBlob(ok));await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);notice('已复制图片')}catch{notice(T('图片复制失败，请检查剪贴板权限'))}
     }));
-    pop.showModal();pop.style.left=Math.min(e.clientX,innerWidth-190)+'px';pop.style.top=Math.max(0,Math.min(e.clientY,innerHeight-pop.offsetHeight-10))+'px';
+    pop.append(button(L('删除图片','Delete image'),()=>{pop.close();requestDelete(r)},'trash-item'));
+    showPopup(e)
  }
  function syncCard(c,r){
    const heart=c.querySelector('.heart'),on=get().stars.has(r.id);
@@ -414,7 +598,7 @@ export function gallery(s,save,update,tools){
    const end=progress(msg);
    try{
      await read(force,fresh);
-     translate(root);menus.relabel();
+     translate(root);menus.relabel();paintNight();
      const {data}=get();msg.textContent=data.errors.join('\n');
      if(!data.configured){
        msg.replaceChildren(el('h3',L('添加第一组图片','Set up your library')),el('p',L('选择图片根目录，一级子文件夹会成为分类。','Choose a folder. Its immediate subfolders become categories.')),button(L('＋ 添加图片目录','＋ Add folder'),()=>menus.open('add'),'primary'))
@@ -432,7 +616,8 @@ export function gallery(s,save,update,tools){
  q('#sort').value=s.sort;q('#sort').onchange=e=>{s.sort=e.target.value;render('sort')};
  q('#subcategory').onchange=e=>{s.sub=e.target.value;storeFilter();render()};
  const size=q('[type=range]');
- size.value=s.cols;
+ size.value=Number.isInteger(s.cols)?s.cols:6;
+ s.cols=size.valueAsNumber;
  size.oninput=()=>{s.cols=size.valueAsNumber;layout();storeView()};
  let wheelDelta=0,lastWheel=0;
  dlg.addEventListener('wheel',e=>{
@@ -489,7 +674,7 @@ export function gallery(s,save,update,tools){
    }else dims(img.naturalWidth,img.naturalHeight);
    q('#tips').textContent=editing
      ?keyHints(L('拖动边框调整，方向键微调，Alt 对称缩放。双击或 Enter 确认，Esc 取消，X 清除。','Drag edges to resize. Arrows nudge, Alt scales symmetrically. Double-click or Enter to apply, Esc to cancel, X to clear.'))
-     :L('双击裁剪，滚轮缩放，拖动平移。R 随机，← → 上一张或下一张，↑ ↓ 切换分类，S 收藏，X 清除裁剪，Enter 使用，Esc 返回。','Double-click to crop. Scroll to zoom, drag to pan. R random, ← → previous or next, ↑ ↓ categories, S favorite, X clear crop, Enter use, Esc back.')
+     :L('双击裁剪，滚轮缩放，拖动平移。R 随机，← → 上一张或下一张，↑ ↓ 切换分类，S 收藏或取消，X 清除裁剪，Enter 使用，Esc 返回。','Double-click to crop. Scroll to zoom, drag to pan. R random, ← → previous or next, ↑ ↓ categories, S toggle favorite, X clear crop, Enter use, Esc back.')
  }
  const editor=attachCrop({
    root:viewer,box:stage,state:()=>draft,selected:()=>current?.id,
@@ -555,8 +740,8 @@ export function gallery(s,save,update,tools){
  function stepCategory(n){
    const {data,stars}=get(),visible=data.rows.filter(r=>!s.omit.includes(r.source));
    const nonempty=new Set(visible.map(r=>r.cat));
-   const cats=visibleCategories(data,s.omit).filter(c=>nonempty.has(c));
-   if(visible.some(r=>stars.has(r.id)))cats.push(null);
+   if(visible.some(r=>stars.has(r.id)))nonempty.add(null);
+   const cats=orderedTabs(data,s.omit).filter(c=>nonempty.has(c));
    if(cats.length<2)return;
    const index=cats.indexOf(s.fav?null:current.cat);
    const cat=cats[(index+n+cats.length)%cats.length];
@@ -597,6 +782,17 @@ export function gallery(s,save,update,tools){
  window.addEventListener('copy',copySelection,true);
  function keys(e){
    if(!host.isConnected||!dlg.open||e.isComposing)return;
+   if(confirmDelete.open){
+     if(e.key==='Escape'){e.preventDefault();confirmDelete.close()}
+     if(e.key==='Tab'||e.key==='Delete')e.preventDefault();
+     e.stopImmediatePropagation();return
+   }
+   if(e.key==='Tab'&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
+     e.preventDefault();e.stopImmediatePropagation();
+     if(!e.repeat&&!e.shiftKey&&!viewer.open&&!palette&&!pop.open&&!q('#panel').open&&
+        pathList.hidden&&q('#menu-preview').hidden&&!toggle.disabled)toggle.click();
+     return
+   }
    if(viewer.open&&editor.editing){
      if(editor.key(e))return;
      if(e.code==='KeyX'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&get().data.options.keys){
@@ -617,15 +813,25 @@ export function gallery(s,save,update,tools){
      else q('#close').click();
      return
    }
-   if(palette||pop.open||q('#panel').open||!get().data.options?.keys)return;
-   if(root.activeElement?.matches('input[type=search]')||e.ctrlKey||e.metaKey||e.altKey)return;
+   if(palette||pop.open||q('#panel').open)return;
+   if(root.activeElement?.matches('input,textarea,select,[contenteditable]')||e.ctrlKey||e.metaKey||e.altKey)return;
+   if((e.key==='Delete'||e.code==='KeyS')&&!e.shiftKey){
+     e.preventDefault();e.stopImmediatePropagation();
+     if(e.repeat||!pathList.hidden||!q('#menu-preview').hidden)return;
+     const row=viewer.open?current:get().byId.get(grid.querySelector('.card:hover')?.dataset.id);
+     if(row){
+       if(e.key==='Delete')requestDelete(row);
+       else favorite(row)
+     }
+     return
+   }
+   if(!get().data.options?.keys)return;
    if(viewer.open){
     if(e.code==='KeyR'||e.key.toLowerCase()==='r'){if(!e.repeat)randomPreview()}
     else if(e.key==='ArrowLeft')move(-1);
     else if(e.key==='ArrowRight')move(1);
     else if(e.key==='ArrowUp'||e.key==='ArrowDown')stepCategory(e.key==='ArrowUp'?-1:1);
     else if(e.code==='KeyX'){if(!e.repeat)editor.clear()}
-    else if(e.code==='KeyS'){if(!e.repeat&&!get().stars.has(current.id))favorite(current)}
     else if(e.key==='Enter'){if(!e.repeat)pick(current)}
     else return;
    }else if(e.key==='/')q('.search input').focus();
@@ -634,7 +840,7 @@ export function gallery(s,save,update,tools){
    else return;
    e.preventDefault();e.stopImmediatePropagation()
  }
- translate(root);
+ translate(root);paintNight();
  window.addEventListener('keydown',keys,true);window.addEventListener('resize',layout);
  reload(true,get().data.options?.autoScan??true).then(()=>{if(tools.panel&&host.isConnected)menus.open(tools.panel)});
 }

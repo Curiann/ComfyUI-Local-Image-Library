@@ -53,7 +53,7 @@ function plan(list,width,cols,flow,gap,caption,signature){
  const columns=Array.from({length:cols},()=>[]);
  const ends=Array(cols).fill(0),boxes=[];
  const ratio=flow?0:(list.reduce((n,r)=>n+(r.w>r.h),0)>list.length/2?2/3:4/3);
- const vertical=gap===8?8:flow?15:20;
+ const vertical=gap<=8?gap:flow?15:20;
  for(let i=0;i<list.length;i++){
    let col=i%cols;
    if(flow){
@@ -145,10 +145,13 @@ export function createViewport(dlg,grid,createCard,syncCard){
    if(!active||!dlg.open||disposed)return;
    const width=grid.clientWidth;
    if(!width)return;
-   const cols=Math.min(columns,Math.max(2,Math.floor(dlg.clientWidth/145)));
+   const cols=columns;
+   const pitch=width/cols;
+   grid.classList.toggle('compact',pitch<155);
+   grid.classList.toggle('tiny',pitch<90);
    const style=getComputedStyle(grid);
    const gap=parseInt(style.getPropertyValue('--gap'))||16;
-   const caption=parseInt(style.getPropertyValue('--caption'))||44;
+   const caption=parseInt(style.getPropertyValue('--caption')||'44');
    const signature=[width,cols,flow,gap,caption].join('/');
    if(active.layout?.signature!==signature){
      active.layout=plan(active.list,width,cols,flow,gap,caption,signature)

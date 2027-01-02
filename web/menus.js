@@ -129,7 +129,7 @@ export function mountMenus({q,tools,notice,close,refresh,visible}){
    info.textContent='';body.replaceChildren();body.scrollTop=0;foot.replaceChildren();
    if(!panel.open)panel.showModal()
  }
- function shortcutNote(){return note(keyHints(L('Ctrl + 滚轮　上滚放大缩略图，下滚缩小\nCtrl + 点击　增减单个分类\nShift + 点击　连续选择或取消\n← →　切图或后退、前进\n↑ ↓　切换分类\nR　节点或大图内随机一张　　H　最近使用\nS　收藏　　X　清除裁剪　　/　搜索\nEsc　大图返回图库，图库内关闭窗口\n双击节点预览或大图进入裁剪。Enter 确认，Esc 取消，Alt 对称缩放。\n大图仅按 R 随机，← → 始终按当前排序切图。确认裁剪后再按 Enter 使用。','Ctrl + wheel  Scroll up for larger thumbnails, down for smaller ones\nCtrl + click  Toggle categories\nShift + click  Select or remove a range\n← →  Browse or go back / forward\n↑ ↓  Switch category\nR  Random in node or viewer    H  Recent images    S  Favorite\nX  Clear crop    /  Search\nEsc  Return to the gallery or close it\nDouble-click either preview to crop. Enter applies, Esc cancels, Alt scales symmetrically.\nIn the viewer, only R picks randomly. ← / → follow gallery order. Press Enter again to use the crop.')))}
+ function shortcutNote(){return note(keyHints(L('Tab　展开或收起更多分类\nCtrl + 滚轮　上滚放大缩略图，下滚缩小\nCtrl + 点击　增减单个分类\nShift + 点击　连续选择或取消\n← →　切图或后退、前进\n↑ ↓　切换分类\nR　节点或大图内随机一张　　H　最近使用\nS　收藏或取消收藏（缩略图需悬停）\nDelete　删除悬停的图片或当前大图（需确认）\nX　清除裁剪　　/　搜索\nEsc　大图返回图库，图库内关闭窗口\n双击节点预览或大图进入裁剪。Enter 确认，Esc 取消，Alt 对称缩放。\n大图仅按 R 随机，← → 始终按当前排序切图。确认裁剪后再按 Enter 使用。','Tab  Show or hide more categories\nCtrl + wheel  Scroll up for larger thumbnails, down for smaller ones\nCtrl + click  Toggle categories\nShift + click  Select or remove a range\n← →  Browse or go back / forward\n↑ ↓  Switch category\nR  Random in node or viewer    H  Recent images    S  Toggle favorite (hover a thumbnail)\nDelete  Delete hovered image or open preview after confirmation\nX  Clear crop    /  Search\nEsc  Return to the gallery or close it\nDouble-click either preview to crop. Enter applies, Esc cancels, Alt scales symmetrically.\nIn the viewer, only R picks randomly. ← / → follow gallery order. Press Enter again to use the crop.')))}
  function note(text){return make('p',text,'note')}
  function footer(saveText,saveFn){
    foot.append(button(L('取消','Cancel'),dismiss),button(saveText,safe(saveFn),'primary'))
@@ -407,8 +407,8 @@ export function mountMenus({q,tools,notice,close,refresh,visible}){
      '随机排序只打乱图库列表。大图按 R 随机预览，左右键仍按列表顺序切换。节点每次运行都从当前图开始，想先换一张可在节点按 R。仅预览的图片不会进入「最近使用」。',
      'Shuffle rearranges the gallery. In the viewer, R draws a random preview while arrows follow the list. Each Run starts with the node preview. Press R on the node to change it first. Previewing alone does not add a recent image.');
    topic(tips,'如何保留裁剪？','Keeping a crop',
-     '双击进入裁剪。每次选比例都会按原图重新取最大居中选区。自定义比例可用 Tab 切换宽高，也可直接粘贴 1920×1080。大图确认裁剪后，再点「使用此图片」才会传回节点。',
-     'Double-click to crop. Each ratio starts with the largest centered selection. Tab switches custom width and height, or paste 1920×1080. After confirming in the viewer, choose Use image to send the crop to the node.');
+     '双击进入裁剪。每次选比例都会按原图重新取最大居中选区。自定义比例可直接粘贴 1920×1080。大图确认裁剪后，再点「使用此图片」才会传回节点。',
+     'Double-click to crop. Each ratio starts with the largest centered selection. For a custom ratio, paste 1920×1080. After confirming in the viewer, choose Use image to send the crop to the node.');
    body.append(page)
  }
  async function recentImages(){
@@ -479,7 +479,7 @@ export function mountMenus({q,tools,notice,close,refresh,visible}){
      profile.rel='noopener noreferrer';
      profile.style.color='var(--blue)';
      author.append(profile);
-     body.append(make('b','Local Image Library　v1.0.2'),author,
+     body.append(make('b','Local Image Library　v1.0.3'),author,
        note('© 2026 Curiann\n'+L('许可证　','License　')+'GNU GPL v3.0 (GPL-3.0-only)'),
        note(L('本机用户数据位置','Local user data')+'\nComfyUI/user/default/Local-Image-Library'))
    }

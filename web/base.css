@@ -7,13 +7,22 @@
 [hidden] { display:none!important }
 dialog {
   margin:auto; padding:0; border:none; border-radius:14px;
-  background:white; color:var(--ink); box-shadow:0 20px 84px #14223944;
+  background:var(--surface,white); color:var(--ink); box-shadow:0 20px 84px #14223944;
 }
 dialog::backdrop { background:rgba(20,39,63,.44) }
+/* Keep repeated clicks and drags on controls from selecting their labels. */
+button,select,option,label,.pinned,.panel-head,.side,#toast,#tips,dialog.ratio-dialog {
+  -webkit-user-select:none;
+  user-select:none;
+}
+input:not([type=checkbox],[type=radio],[type=range],[type=color]),textarea,.path-tail {
+  -webkit-user-select:text;
+  user-select:text;
+}
 input,select,button { font:inherit; color:inherit }
 button {
   cursor:pointer; padding:9px 13px; line-height:1.5;
-  background:#fff; border-radius:7px; border:1px solid var(--line);
+  background:var(--surface,#fff); border-radius:7px; border:1px solid var(--line);
 }
 button:disabled { opacity:.5; cursor:default }
 button:enabled:hover { border-color:#91a6c9 }
@@ -25,14 +34,14 @@ button.primary:hover { filter:brightness(1.08) }
 .categories span { font-size:12px; margin-inline-start:9px; opacity:.68 }
 .toolbar,.search,.card-heading { display:flex; align-items:center }
 .search {
-  color:var(--muted); gap:12px; background:white;
+  color:var(--muted); gap:12px; background:var(--surface,white);
   border:1px solid var(--line); border-radius:8px;
 }
 .search input { outline:none; background:none; border:0; min-width:0; flex:1; padding:0; color:var(--ink) }
 .search:focus-within { border-color:#7897c2 }
 .search kbd { padding-inline:6px; border:1px solid var(--line); border-radius:3px; font-size:13px }
 #status,.card-cat { color:var(--muted) }
-.card { background:white; overflow:hidden; border-radius:9px }
+.card { background:var(--surface,white); overflow:hidden; border-radius:9px }
 .card img { display:block }
 .card[aria-current=true] { outline:2px solid #33383e; outline-offset:2px }
 .card-heading { justify-content:space-between; column-gap:8px }

@@ -319,7 +319,7 @@ ${cropStyles}
    };
    const actions={
      x:()=>{if(shown)editor.clear()},
-     s:()=>{if(!stars.has(shown))star()},
+     s:star,
      h:()=>openGallery('recent'),r:()=>step(0),
      arrowleft:()=>step(-1),arrowright:()=>step(1),
      arrowup:()=>vertical(-1),arrowdown:()=>vertical(1)

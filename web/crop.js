@@ -145,7 +145,7 @@ export function attachCrop({root,box,state,selected,layout,setDimensions,commit,
     dialog.querySelector('strong').textContent=title;
     const fields=Array.from(dialog.querySelectorAll('input')),note=dialog.querySelector('output');
     const values=aspect()?ratio.split(':'):['',''];
-    const hint=()=>{note.className='';note.textContent=L('宽 : 高　按 Tab 切换，Enter 应用','Width : height · Tab to switch, Enter to apply')};
+    const hint=()=>{note.className='';note.textContent=L('宽 : 高　Enter 应用','Width : height · Enter to apply')};
     hint();
     fields.forEach((field,i)=>{
       const label=i?L('高','Height'):L('宽','Width');
@@ -200,11 +200,7 @@ export function attachCrop({root,box,state,selected,layout,setDimensions,commit,
       e.stopPropagation();
       if(e.isComposing)return;
       if(e.key==='Escape'){e.preventDefault();dismiss()}
-      if(e.key==='Tab'&&fields.includes(e.target)&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
-        e.preventDefault();
-        const next=fields[e.target===fields[0]?1:0];
-        next.focus();next.select();return
-      }
+      if(e.key==='Tab'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();return}
       if(e.key==='Enter'&&fields.includes(e.target)){e.preventDefault();if(!e.repeat)apply.click()}
     };
     dialog.ondblclick=e=>e.stopPropagation();
