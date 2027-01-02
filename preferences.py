@@ -176,7 +176,8 @@ def _options(raw):
     if out['rightAction'] not in ('forward','random'): raise ValueError('Invalid right arrow action')
     if out['lang'] not in ['auto','zh','en'] or out['sort'] not in ['name','desc','mtime','ctime','size','area']:
         raise ValueError('Invalid preferences')
-    for k,a,b in [('cols',3,10),('capacity',10,2000),('limit',32,102400),('prompt',0,5)]:
+    if out['cols'] in (3,4): out['cols']=5  # Legacy gallery preferences
+    for k,a,b in [('cols',5,20),('capacity',10,2000),('limit',32,102400),('prompt',0,5)]:
         if not a<=out[k]<=b: raise ValueError(f'{k}: {a} – {b}')
     out['disabled']=names(out['disabled'])
     return out

@@ -1,5 +1,6 @@
-"""Read-only source folders. Generated data stays under the user profile."""
+"""Image indexing and preview cache. Generated data stays under the user profile."""
 from unicodedata import normalize
+from stat import S_ISREG as is_regular
 import stat, hashlib, json, os, random, re, sqlite3, threading, time
 from pathlib import Path
 from contextlib import closing
@@ -65,13 +66,16 @@ def _scan(force=False):
         def category(name):
             if not opt['merge']: name+=f" · {root.name} [{number}]"
             label=cats.setdefault(name.casefold(),name)
-            if label not in stat['labels']:stat['labels'].append(label)
+            if label not in seen_labels:
+                seen_labels.add(label)
+                stat['labels'].append(label)
             return label
         with closing(db()) as con:
             day=int(time.time()//86400)
             sizes = {i:(v,w,h,seen) for i,v,w,h,seen in con.execute('SELECT id,v,w,h,COALESCE(day,0) FROM sizes LEFT JOIN last_seen USING(id)')}
             changes, touched = [], []
             for number,source in enumerate(opt.get('roots',[]),1):
+                seen_labels=set()
                 root = Path(source['path'])
                 disabled=set(opt['disabled'])|set(source.get('hidden',[]))
                 source_id=key(os.path.normcase(str(root)))
@@ -110,6 +114,7 @@ def _scan(force=False):
                         if i in rows: continue
                         try:
                             s=p.stat()
+                            if not is_regular(s.st_mode):continue
                             v=version(p,s)
                             old=sizes.get(i)
                             if old and old[0]==v:
@@ -121,7 +126,7 @@ def _scan(force=False):
                                     if im.getexif().get(274) in (5,6,7,8): w,h=h,w
                                 changes.append((i,v,w,h))
                                 touched.append((i,day))
-                        except (OSError, ValueError, SyntaxError,Image.DecompressionBombError):
+                        except (OSError, ValueError, SyntaxError, EOFError, OverflowError, Image.DecompressionBombError):
                             errors.append('无法读取 '+str(p))
                             continue
                         cat=category(name)
@@ -274,16 +279,24 @@ def thumbnail(i):
     with thumbs:
         dest=CACHE/(key(i+v)+'.webp')
         if opt.get('cache',True) and dest.exists():
-            try: return dest.read_bytes(),v
+            try:
+                cached=dest.read_bytes()
+                if (cached[:4]==b'RIFF' and cached[8:12]==b'WEBP'
+                        and int.from_bytes(cached[4:8],'little')+8==len(cached)):
+                    return cached,v
             except OSError: pass
         data=preview_bytes(p,v)
         if opt.get('cache',True):
             with lock:
                 tmp=dest.with_suffix('.tmp')
-                tmp.write_bytes(data)
-                tmp.replace(dest)
-                if time.monotonic()-last_prune>60:
-                    last_prune=time.monotonic()
-                    shrink_cache(opt.get('limit',2048))
+                try:
+                    tmp.write_bytes(data)
+                    tmp.replace(dest)
+                    if time.monotonic()-last_prune>60:
+                        last_prune=time.monotonic()
+                        shrink_cache(opt.get('limit',2048))
+                except OSError:
+                    # The in-memory preview is usable even if the cache is full or locked.
+                    return data,None
         return data,v if opt.get('cache',True) else None
 

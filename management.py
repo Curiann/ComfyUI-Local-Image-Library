@@ -1,4 +1,4 @@
-"""Local-only management actions. Source images are never copied or modified."""
+"""Local-only management actions. Only confirmed trash requests remove source images."""
 import json
 import os
 import shutil
@@ -107,9 +107,39 @@ def inspect(path):
     if loose and '未分类' not in names:names.append('未分类')
     return dict(path=str(p),categories=sorted(names,key=lib.natural),online=True)
 
+def trash_image(data):
+    if data.get('confirmed') is not True or not isinstance(data.get('id'),str):
+        raise ValueError('请确认删除 / Confirmation required')
+    try:
+        from send2trash import send2trash
+    except ImportError:
+        raise RuntimeError('回收站组件不可用 / Send2Trash is unavailable')
+    with lib.scan_lock:
+        i=data['id']
+        row,path,opt=lib.lookup(i)
+        if (path.suffix.lower() not in lib.EXT or row['v']!=data.get('version')
+                or lib.version(path)!=row['v'] or not any(
+                    root['enabled'] and path.is_relative_to(root['path']) for root in opt['roots'])):
+            raise ValueError('图片已变更，请刷新后重试 / Image changed. Refresh and try again.')
+        send2trash(str(path))
+        lib.snapshot=None
+        if path.exists():
+            raise OSError('未能移入回收站 / Could not move image to trash')
+        try:
+            with pref.lock:
+                favorites=pref.load(pref.FAV,[])
+                if i in favorites:
+                    pref.store(pref.FAV,[v for v in favorites if v!=i])
+        except OSError:
+            # A profile write failure must not prevent the gallery from refreshing.
+            import logging
+            logging.getLogger(__name__).warning('Image moved to trash, favorites update failed',exc_info=True)
+    return {}
+
 def manage(data):
     if not isinstance(data,dict):raise ValueError('Invalid request')
     op=data['op']
+    if op=='trash_image':return trash_image(data)
     if op=='progress':return dict(lib.progress)
     if op=='cancel':
         if lib.progress['active']:lib.cancel.set()

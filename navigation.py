@@ -82,8 +82,8 @@ def draw(pool,last,bag,dedup,*,consume=True):
             bag['left'][0],bag['left'][-1]=bag['left'][-1],bag['left'][0]
     return bag['left'].pop() if consume else bag['left'][-1]
 
-def shuffle_bag(k,pool,current,dedup):
-    signature=lib.key(''.join(sorted(pool)))
+def shuffle_bag(k,pool,current,dedup,signature=None):
+    signature=signature or lib.key(''.join(sorted(pool)))
     bag=bags.get(k)
     if not bag or bag['signature']!=signature:
         bag=bags[k]=dict(left=[],signature=signature)
@@ -105,10 +105,11 @@ def run_random(s,uid,read_image):
             raise ValueError('当前图片已不在筛选范围内，请重新选图 / Reselect an image in the current filter')
         # Start with the selected image. Draw only when another execution starts.
         # Peek until decoding succeeds, without holding the UI lock during I/O.
+        signature=lib.key(''.join(sorted(pool)))
         current=shown
         if previous is not None or current is None:
             with mutex:
-                bag=shuffle_bag((owner,which),pool,previous,opt['dedup'])
+                bag=shuffle_bag((owner,which),pool,previous,opt['dedup'],signature)
                 current=draw(pool,previous,bag,opt['dedup'],consume=False)
                 if current==previous and len(pool)>1:
                     current=random.choice([i for i in pool if i!=previous])
@@ -120,7 +121,7 @@ def run_random(s,uid,read_image):
             t=group.setdefault(which,{'items':[],'index':-1})
             push(t,current,limit)
             record_recent(recent,which,current,limit)
-            bag=shuffle_bag((owner,which),pool,current,opt['dedup'])
+            bag=shuffle_bag((owner,which),pool,current,opt['dedup'],signature)
             if current in bag['left']:bag['left'].remove(current)
             flush()
             last_runs[token]=current
@@ -171,11 +172,12 @@ def navigate(s,uid,op,shown=None,index=None):
         last=t['items'][t['index']]['id'] if t['index']>=0 else shown
         bag=shuffle_bag(k,pool,last,opt['dedup'])
         if op in ('back','forward'):
+            eligible=set(pool)
             delta=-1 if op=='back' else 1
             j=t['index']+delta
             while 0<=j<len(t['items']):
                 i=t['items'][j]['id']
-                if i in rows and i in pool:
+                if i in eligible:
                     t['index']=j
                     flush()
                     return {'id':i}
